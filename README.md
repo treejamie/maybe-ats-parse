@@ -95,7 +95,7 @@ If `pdftotext` (poppler) output looks bad, most enterprise ATS systems will have
 1. **Text out of order**: Flatten your design to a single-column layout, or ensure text boxes are created in reading order
 2. **Garbage characters**: Use standard fonts (Arial, Helvetica, Times) or ensure fonts are properly embedded
 3. **Missing text**: Don't put important info in images - use actual text
-4. **Export settings**: In Figma, export with "Include text" option; avoid outlining text
+4. **Export settings**: If you really must use Figma, there's no exporting of PDF with actual text, it outlines it. So you have to export as SVG, uncheck the outline text box and then reconstruct the SVG files in another application. It's a proper faff. But who really knows right? Maybe it's you and maybe its' the CV. There's no way to know.
 
 ## Libraries used
 
