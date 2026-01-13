@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build artifacts
+parsepdf-go
+
+# OS files
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Output files
+*.txt
+!requirements.txt
+
+# Python
+__pycache__/
+*.pyc
+.venv/

@@ -1,0 +1,14 @@
+{
+  "name": "parsepdf",
+  "version": "1.0.0",
+  "description": "PDF to text parser mimicking ATS extraction",
+  "type": "module",
+  "scripts": {
+    "parse": "node parsepdf.js"
+  },
+  "dependencies": {
+    "pdf-parse": "^1.1.1",
+    "pdfjs-dist": "^4.0.379",
+    "pdf2json": "^3.1.4"
+  }
+}

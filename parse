@@ -1,0 +1,96 @@
+#!/bin/bash
+#
+# Unified PDF parser - runs 8 different PDF parsing libraries
+#
+# Usage:
+#   ./parse <pdf_file>
+#
+# Output (8 files):
+#   Python:
+#     <filename>.pdfminer.txt   - pdfminer.six
+#     <filename>.pymupdf.txt    - PyMuPDF
+#     <filename>.pdfplumber.txt - pdfplumber
+#   JavaScript:
+#     <filename>.pdfparse.txt   - pdf-parse
+#     <filename>.pdfjs.txt      - pdfjs-dist
+#     <filename>.pdf2json.txt   - pdf2json
+#   Go:
+#     <filename>.ledongthuc.txt - ledongthuc/pdf
+#   CLI:
+#     <filename>.pdftotext.txt  - poppler (very common in enterprise ATS)
+#
+# Note: Desktop folder (~/Desktop) is the default location for input/output
+#
+
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+DEFAULT_DIR="${PARSEPDF_DIR:-$HOME/Desktop}"
+
+if [[ $# -eq 0 ]] || [[ "$1" == "-h" ]] || [[ "$1" == "--help" ]]; then
+    echo "Usage: ./parse <pdf_file>"
+    echo ""
+    echo "Output (8 files):"
+    echo ""
+    echo "  Python:"
+    echo "    <filename>.pdfminer.txt   - pdfminer.six"
+    echo "    <filename>.pymupdf.txt    - PyMuPDF"
+    echo "    <filename>.pdfplumber.txt - pdfplumber"
+    echo ""
+    echo "  JavaScript:"
+    echo "    <filename>.pdfparse.txt   - pdf-parse"
+    echo "    <filename>.pdfjs.txt      - pdfjs-dist"
+    echo "    <filename>.pdf2json.txt   - pdf2json"
+    echo ""
+    echo "  Go:"
+    echo "    <filename>.ledongthuc.txt - ledongthuc/pdf"
+    echo ""
+    echo "  CLI:"
+    echo "    <filename>.pdftotext.txt  - poppler (common in enterprise ATS)"
+    echo ""
+    echo "Note: Default directory is $DEFAULT_DIR"
+    echo "      ./parse foo.pdf  looks for $DEFAULT_DIR/foo.pdf"
+    exit 0
+fi
+
+PDF_FILE="$1"
+
+# If not an absolute path, prepend Desktop directory
+if [[ "$PDF_FILE" != /* ]]; then
+    PDF_FILE="$DEFAULT_DIR/$PDF_FILE"
+fi
+
+if [[ ! -f "$PDF_FILE" ]]; then
+    echo "Error: File not found: $PDF_FILE"
+    exit 1
+fi
+
+# Calculate output path for pdftotext
+BASENAME="${PDF_FILE%.pdf}"
+PDFTOTEXT_OUTPUT="${BASENAME}.pdftotext.txt"
+
+echo "Parsing: $PDF_FILE"
+echo ""
+
+echo "=== Python parsers ==="
+python "$SCRIPT_DIR/parsepdf.py" "$PDF_FILE"
+echo ""
+
+echo "=== JavaScript parsers ==="
+node "$SCRIPT_DIR/parsepdf.js" "$PDF_FILE"
+echo ""
+
+echo "=== Go parser ==="
+"$SCRIPT_DIR/parsepdf-go" "$PDF_FILE"
+echo ""
+
+echo "=== CLI parser (poppler) ==="
+if command -v pdftotext &> /dev/null; then
+    pdftotext -layout "$PDF_FILE" "$PDFTOTEXT_OUTPUT"
+    echo "Output written to: $PDFTOTEXT_OUTPUT"
+else
+    echo "pdftotext not found - install with: brew install poppler"
+fi
+echo ""
+
+echo "Done. Compare the outputs to see how different ATS systems parse your PDF."
