@@ -3,7 +3,8 @@
 # Unified PDF parser - runs 8 different PDF parsing libraries
 #
 # Usage:
-#   ./parse <pdf_file>
+#   ./parse <pdf_file>         # Parse once
+#   ./parse -w <pdf_file>      # Watch for changes and re-parse
 #
 # Output (8 files):
 #   Python:
@@ -26,9 +27,14 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DEFAULT_DIR="${PARSEPDF_DIR:-$HOME/Desktop}"
+WATCH_MODE=false
 
-if [[ $# -eq 0 ]] || [[ "$1" == "-h" ]] || [[ "$1" == "--help" ]]; then
-    echo "Usage: ./parse <pdf_file>"
+show_help() {
+    echo "Usage: ./parse [options] <pdf_file>"
+    echo ""
+    echo "Options:"
+    echo "  -w, --watch    Watch for changes and re-parse automatically"
+    echo "  -h, --help     Show this help"
     echo ""
     echo "Output (8 files):"
     echo ""
@@ -50,12 +56,106 @@ if [[ $# -eq 0 ]] || [[ "$1" == "-h" ]] || [[ "$1" == "--help" ]]; then
     echo ""
     echo "Note: Default directory is $DEFAULT_DIR"
     echo "      ./parse foo.pdf  looks for $DEFAULT_DIR/foo.pdf"
-    exit 0
+}
+
+run_parsers() {
+    local pdf_file="$1"
+    local basename="${pdf_file%.pdf}"
+    local pdftotext_output="${basename}.pdftotext.txt"
+
+    echo ""
+    echo "========================================"
+    echo "Parsing: $pdf_file"
+    echo "Time: $(date '+%H:%M:%S')"
+    echo "========================================"
+    echo ""
+
+    echo "=== Python parsers ==="
+    python "$SCRIPT_DIR/parsepdf.py" "$pdf_file"
+    echo ""
+
+    echo "=== JavaScript parsers ==="
+    node "$SCRIPT_DIR/parsepdf.js" "$pdf_file"
+    echo ""
+
+    echo "=== Go parser ==="
+    "$SCRIPT_DIR/parsepdf-go" "$pdf_file"
+    echo ""
+
+    echo "=== CLI parser (poppler) ==="
+    if command -v pdftotext &> /dev/null; then
+        pdftotext -layout "$pdf_file" "$pdftotext_output"
+        echo "Output written to: $pdftotext_output"
+    else
+        echo "pdftotext not found - install with: brew install poppler"
+    fi
+    echo ""
+
+    echo "Done. Compare the outputs to see how different ATS systems parse your PDF."
+}
+
+watch_file() {
+    local pdf_file="$1"
+
+    echo "Watching for changes: $pdf_file"
+    echo "Press Ctrl+C to stop"
+    echo ""
+
+    # Initial parse
+    run_parsers "$pdf_file"
+
+    # Watch for changes using fswatch (macOS) or inotifywait (Linux)
+    if command -v fswatch &> /dev/null; then
+        fswatch -o "$pdf_file" | while read -r; do
+            # Small delay to ensure file write is complete
+            sleep 0.5
+            run_parsers "$pdf_file"
+        done
+    elif command -v inotifywait &> /dev/null; then
+        while true; do
+            inotifywait -e close_write,moved_to "$(dirname "$pdf_file")" 2>/dev/null | grep -q "$(basename "$pdf_file")" && {
+                sleep 0.5
+                run_parsers "$pdf_file"
+            }
+        done
+    else
+        echo "Error: No file watcher found."
+        echo "Install fswatch (macOS): brew install fswatch"
+        echo "Install inotify-tools (Linux): apt install inotify-tools"
+        exit 1
+    fi
+}
+
+# Parse arguments
+if [[ $# -eq 0 ]]; then
+    show_help
+    exit 1
 fi
 
-PDF_FILE="$1"
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        -w|--watch)
+            WATCH_MODE=true
+            shift
+            ;;
+        -h|--help)
+            show_help
+            exit 0
+            ;;
+        *)
+            PDF_FILE="$1"
+            shift
+            ;;
+    esac
+done
 
-# If not an absolute path, prepend Desktop directory
+if [[ -z "$PDF_FILE" ]]; then
+    echo "Error: No PDF file specified"
+    show_help
+    exit 1
+fi
+
+# If not an absolute path, prepend default directory
 if [[ "$PDF_FILE" != /* ]]; then
     PDF_FILE="$DEFAULT_DIR/$PDF_FILE"
 fi
@@ -65,32 +165,8 @@ if [[ ! -f "$PDF_FILE" ]]; then
     exit 1
 fi
 
-# Calculate output path for pdftotext
-BASENAME="${PDF_FILE%.pdf}"
-PDFTOTEXT_OUTPUT="${BASENAME}.pdftotext.txt"
-
-echo "Parsing: $PDF_FILE"
-echo ""
-
-echo "=== Python parsers ==="
-python "$SCRIPT_DIR/parsepdf.py" "$PDF_FILE"
-echo ""
-
-echo "=== JavaScript parsers ==="
-node "$SCRIPT_DIR/parsepdf.js" "$PDF_FILE"
-echo ""
-
-echo "=== Go parser ==="
-"$SCRIPT_DIR/parsepdf-go" "$PDF_FILE"
-echo ""
-
-echo "=== CLI parser (poppler) ==="
-if command -v pdftotext &> /dev/null; then
-    pdftotext -layout "$PDF_FILE" "$PDFTOTEXT_OUTPUT"
-    echo "Output written to: $PDFTOTEXT_OUTPUT"
+if [[ "$WATCH_MODE" == true ]]; then
+    watch_file "$PDF_FILE"
 else
-    echo "pdftotext not found - install with: brew install poppler"
+    run_parsers "$PDF_FILE"
 fi
-echo ""
-
-echo "Done. Compare the outputs to see how different ATS systems parse your PDF."
