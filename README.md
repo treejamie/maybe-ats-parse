@@ -14,8 +14,11 @@ Most job applications go through an ATS that extracts text from your resume. If 
 # Build the image
 docker build -t parsepdf .
 
-# Parse a PDF (outputs appear next to the input file)
+# Parse a PDF once
 docker run --rm -v ~/Desktop:/data parsepdf resume.pdf
+
+# Watch mode - auto re-parse when file changes
+docker run --rm -v ~/Desktop:/data parsepdf -w resume.pdf
 ```
 
 This mounts your Desktop folder to `/data` in the container. The 8 output `.txt` files appear alongside your PDF.
@@ -63,6 +66,18 @@ Use absolute paths for other locations:
 ```bash
 ./parse /path/to/resume.pdf
 ```
+
+### Watch Mode
+
+Watch for changes and automatically re-parse when the PDF is updated:
+
+```bash
+./parse -w resume.pdf
+```
+
+This is useful when iterating on your CV design - leave it running and it will re-parse every time you export a new version. Press `Ctrl+C` to stop.
+
+**Note:** Watch mode requires `fswatch` on macOS (`brew install fswatch`) or `inotify-tools` on Linux (`apt install inotify-tools`). Docker includes `inotify-tools` by default.
 
 ## Output
 
